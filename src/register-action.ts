@@ -10,66 +10,77 @@
  * })
  */
 
-const { appendAction } = require('./state');
-const { logAction } = require('./logger');
-const { getHook } = require('./create-hooks-registry');
+import { appendAction } from './state.js';
+import { logAction } from './logger.js';
+import { getHook } from './create-hooks-registry.js';
+import type {
+    ActionDef,
+    ActionHandler,
+    ActionRegistrationPayload,
+    ActionRegistrationTuple,
+    RegisterActionFn,
+} from './types.js';
 
-const registerAction = (
-    payload = {},
-    receivedHandler = null,
-    receivedOptions = {},
-) => {
+export const registerAction: RegisterActionFn = (
+    payload: string | ActionRegistrationPayload | ActionRegistrationTuple = {} as ActionRegistrationPayload,
+    receivedHandler: ActionHandler | unknown = null,
+    receivedOptions: string | Partial<ActionRegistrationPayload> = {},
+): void => {
     // (name, handler, options)
     if (typeof payload === 'string') {
-        return registerAction({
-            ...receivedOptions,
+        registerAction({
+            ...(typeof receivedOptions === 'string' ? { name: receivedOptions } : receivedOptions),
             hook: payload,
             handler: receivedHandler,
-        });
+        } as ActionRegistrationPayload);
+        return;
     }
 
     // ([ name, handler, options ])
     if (Array.isArray(payload)) {
-        return registerAction({
-            ...(payload[2] || {}),
+        registerAction({
+            ...(payload[2] as Partial<ActionRegistrationPayload> || {}),
             hook: payload[0],
             handler: payload[1],
-        });
+        } as ActionRegistrationPayload);
+        return;
     }
 
     // ({ hook: 'xxx', handler: () => {}, ...options })
-    // "handler" can also be a scalar value and is going to be replaces into a function.
+    // "handler" can also be a scalar value and is going to be replaced into a function.
     const {
         hook: receivedHook,
         name,
         trace,
         handler: receivedPayloadHandler,
         priority,
+        optional,
         ...meta
     } = payload;
+
     if (!receivedHook) {
         throw new Error('[hooks] actions must have a "hook" property!');
     }
 
     if (!receivedPayloadHandler) {
         throw new Error(
-            '[hooks] actions must have a "handler" property as fuction!',
+            '[hooks] actions must have a "handler" property as function!',
         );
     }
 
-    const handler =
-    typeof receivedPayloadHandler === 'function'
-        ? receivedPayloadHandler
-        : () => receivedPayloadHandler;
+    const handler: ActionHandler =
+        typeof receivedPayloadHandler === 'function'
+            ? receivedPayloadHandler as ActionHandler
+            : () => receivedPayloadHandler;
 
     // Hooks name can be expressed as variables:
     // '$FOO'  - required reference
     // '$FOO?' - optional reference
     try {
         const hook =
-      receivedHook.substr(0, 1) === '$'
-          ? getHook(receivedHook.substr(1))
-          : receivedHook;
+            receivedHook.startsWith('$')
+                ? getHook(receivedHook.substring(1))
+                : receivedHook;
 
         // the hook could be null in case of an optional reference was required
         // '$FOO?'
@@ -78,9 +89,9 @@ const registerAction = (
         }
 
         const actionName =
-      false || name || (handler.name !== 'handler' ? handler.name : 'unknown');
+            name || (handler.name !== 'handler' && handler.name !== '' ? handler.name : 'unknown');
 
-        const actionPayload = {
+        const actionPayload: ActionDef = {
             enabled: true,
             hook,
             name: actionName,
@@ -95,10 +106,8 @@ const registerAction = (
 
     // An optional hook fails silently
     } catch (err) {
-        if (!payload.optional) {
+        if (!optional) {
             throw err;
         }
     }
 };
-
-module.exports = { registerAction };

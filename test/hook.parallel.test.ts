@@ -1,8 +1,8 @@
-const { resetState } = require('../src/state');
-const { createHook } = require('../src/create-hook');
-const { registerAction } = require('../src/register-action');
+import { resetState } from '../src/state';
+import { createHook } from '../src/create-hook';
+import { registerAction } from '../src/register-action';
 
-describe('hooks/serie', () => {
+describe('hooks/parallel', () => {
     beforeEach(resetState);
 
     it('should run parallel hooks', async () => {

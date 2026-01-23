@@ -1,6 +1,7 @@
-const { createHook } = require('../src/create-hook');
-const { registerAction } = require('../src/register-action');
-const { resetState } = require('../src/state');
+import { createHook } from '../src/create-hook';
+import { registerAction } from '../src/register-action';
+import { resetState } from '../src/state';
+import type { WaterfallResult } from '../src/types';
 
 describe('hook waterfall', () => {
     beforeEach(resetState);
@@ -9,13 +10,13 @@ describe('hook waterfall', () => {
         const res = createHook('foo', {
             mode: 'waterfall',
             args: { port: 8080 },
-        });
+        }) as WaterfallResult;
 
-        expect(res.value.port).toBe(8080);
+        expect((res.value as { port: number }).port).toBe(8080);
     });
 
     test('waterfall should let extensions play with scalar arguments', () => {
-        const ext = (num) => num + 1;
+        const ext = (num: number) => num + 1;
         registerAction('foo', ext);
         registerAction('foo', ext);
 
@@ -24,11 +25,11 @@ describe('hook waterfall', () => {
     });
 
     test('waterfall should let extensions play with object arguments', () => {
-        const ext = ({ num }) => ({ num: num + 1 });
+        const ext = ({ num }: { num: number }) => ({ num: num + 1 });
         registerAction('foo', ext);
         registerAction('foo', ext);
 
         const res = createHook.waterfall('foo', { num: 1 });
-        expect(res.value.num).toBe(3);
+        expect((res.value as { num: number }).num).toBe(3);
     });
 });

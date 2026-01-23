@@ -1,7 +1,8 @@
-const { resetState } = require('../src/state');
-const hookApp = require('../src/create-app');
-const { registerAction } = require('../src/register-action');
-const constants = require('../src/constants');
+import { resetState } from '../src/state';
+import hookApp from '../src/create-app';
+import { registerAction } from '../src/register-action';
+import * as constants from '../src/constants';
+import type { RegisterContext, ActionResult, IntegrationDef, AppConfig } from '../src/types';
 
 describe('hooks/create-app', () => {
     beforeEach(resetState);
@@ -41,8 +42,8 @@ describe('hooks/create-app', () => {
 
     it('should register a service as single hook setup', async () => {
         const handler = jest.fn();
-        const s1 = [ 'foo', handler ];
-        const f1 = ({ createHook }) => createHook('foo');
+        const s1: IntegrationDef = { hook: 'foo', handler };
+        const f1 = ({ createHook }: RegisterContext) => createHook('foo');
 
         await hookApp({
             services: [s1],
@@ -53,101 +54,108 @@ describe('hooks/create-app', () => {
     });
 
     it('should run an app that provides settings as a function', async () => {
-        await hookApp({
-            settings: ({ setConfig }) => {
+        const config: AppConfig = {
+            settings: ({ setConfig }: RegisterContext) => {
                 setConfig('foo.faa', 22);
+                return {};
             },
             features: [
-                [
-                    constants.START_FEATURE,
-                    ({ getConfig }) => expect(getConfig('foo.faa')).toBe(22),
-                ],
+                {
+                    hook: constants.START_FEATURE,
+                    handler: ({ getConfig }: RegisterContext) => { expect(getConfig('foo.faa')).toBe(22); },
+                },
             ],
-        });
+        };
+        await hookApp(config);
     });
 
     it('should provide a config getter to any registered action', async () => {
-        await hookApp({
-            settings: ({ setConfig }) => {
+        const config: AppConfig = {
+            settings: ({ setConfig }: RegisterContext) => {
                 setConfig('foo.faa', 22);
+                return {};
             },
             services: [
-                // register a feature
-                ({ registerAction }) =>
-                    registerAction({
+                ({ registerAction }: RegisterContext) =>
+                    { registerAction({
                         hook: constants.INIT_SERVICE,
-                        handler: ({ getConfig, setConfig }) =>
-                            setConfig('foo', getConfig('foo.faa') * 2),
-                    }),
+                        handler: ({ getConfig, setConfig }: RegisterContext) =>
+                            setConfig('foo', (getConfig('foo.faa')) * 2),
+                    }); },
             ],
             features: [
-                // register a single action
-                [
-                    constants.START_FEATURE,
-                    ({ getConfig }) => expect(getConfig('foo')).toBe(44),
-                ],
+                {
+                    hook: constants.START_FEATURE,
+                    handler: ({ getConfig }: RegisterContext) => { expect(getConfig('foo')).toBe(44); },
+                },
             ],
-        });
+        };
+        await hookApp(config);
     });
 
     it('should lock a context and decorate it with internal methods', async () => {
-        await hookApp({
+        type CustomContext = RegisterContext & {
+            foo: (args: { value: number }, ctx: RegisterContext) => number;
+        };
+
+        const config: AppConfig = {
             settings: {
                 increment: 1,
             },
             context: {
-                foo: (args, ctx) => args.value + ctx.getConfig('increment'),
+                foo: (args: { value: number }, ctx: RegisterContext) => args.value + (ctx.getConfig('increment')),
             },
             services: [
-                [
-                    constants.START_SERVICE,
-                    async ({ createHook }) => {
-                        const r1 = createHook.sync('aaa', { value: 1 });
-                        expect(r1[0][0]).toBe(2);
+                {
+                    hook: constants.START_SERVICE,
+                    handler: async ({ createHook }: RegisterContext) => {
+                        const r1 = createHook.sync('aaa', { value: 1 }) as ActionResult[];
+                        expect(r1[0]![0]).toBe(2);
 
                         const r2 = await createHook.serie('bbb', { value: 1 });
-                        expect(r2[0][0]).toBe(2);
+                        expect(r2[0]![0]).toBe(2);
 
                         const r3 = await createHook.parallel('ccc', { value: 1 });
-                        expect(r3[0][0]).toBe(2);
+                        expect(r3[0]![0]).toBe(2);
                     },
-                ],
+                },
             ],
             features: [
-                [ 'aaa', (args, ctx) => ctx.foo(args, ctx) ],
-                [ 'bbb', (args, ctx) => ctx.foo(args, ctx) ],
-                [ 'ccc', (args, ctx) => ctx.foo(args, ctx) ],
+                { hook: 'aaa', handler: (args: unknown, ctx: unknown) => (ctx as CustomContext).foo(args as { value: number }, ctx as RegisterContext) },
+                { hook: 'bbb', handler: (args: unknown, ctx: unknown) => (ctx as CustomContext).foo(args as { value: number }, ctx as RegisterContext) },
+                { hook: 'ccc', handler: (args: unknown, ctx: unknown) => (ctx as CustomContext).foo(args as { value: number }, ctx as RegisterContext) },
             ],
-        });
+        };
+        await hookApp(config);
     });
 
     describe('createHookApp getters / setters', () => {
         it('SETTINGS should not pass reference to the internal object', async () => {
-            registerAction(constants.SETTINGS, ({ settings }) => {
+            registerAction(constants.SETTINGS, ({ settings }: { settings?: unknown }) => {
                 expect(settings).toBe(undefined);
             });
             await hookApp({ settings: { foo: 1 } });
         });
 
         it('should handle settings with getters/setters', async () => {
-            registerAction(constants.SETTINGS, ({ getConfig, setConfig }) => {
-                setConfig('foo', getConfig('foo') + 1);
+            registerAction(constants.SETTINGS, ({ getConfig, setConfig }: RegisterContext) => {
+                setConfig('foo', (getConfig('foo')) + 1);
             });
             const app = await hookApp({ settings: { foo: 1 } });
             expect(app.settings.foo).toBe(2);
         });
 
         it('should handle settings with nested paths', async () => {
-            registerAction(constants.SETTINGS, ({ getConfig, setConfig }) => {
-                setConfig('new.faa.foo', getConfig('foo') + 1);
+            registerAction(constants.SETTINGS, ({ getConfig, setConfig }: RegisterContext) => {
+                setConfig('new.faa.foo', (getConfig('foo')) + 1);
             });
             const app = await hookApp({ settings: { foo: 1 } });
-            expect(app.settings.new.faa.foo).toBe(2);
+            expect((app.settings.new as { faa: { foo: number } }).faa.foo).toBe(2);
         });
     });
 
     describe('createHookApp / registerHook', () => {
-        const s1 = ({ registerHook, registerAction, createHook }) => {
+        const s1 = ({ registerHook, registerAction, createHook }: RegisterContext) => {
             registerHook({ S1: 's1' });
             registerAction({
                 hook: '$START_SERVICE',
@@ -157,7 +165,7 @@ describe('hooks/create-app', () => {
 
         it('should run a required service by reference', async () => {
             const handler = jest.fn();
-            const f1 = [ '$S1', handler ];
+            const f1: IntegrationDef = { hook: '$S1', handler };
 
             await hookApp({
                 services: [s1],
@@ -169,27 +177,25 @@ describe('hooks/create-app', () => {
 
         it('should fail to run a required service by reference', async () => {
             const handler = jest.fn();
-            const f1 = [ '$S1', handler ];
+            const f1: IntegrationDef = { hook: '$S1', handler };
 
-            let error = null;
+            let error: Error | null = null;
             try {
                 await hookApp({
-                    // services: [s1],
                     features: [f1],
                 });
             } catch (e) {
-                error = e;
+                error = e as Error;
             }
 
-            expect(error.message).toBe('Unknown hook "S1"');
+            expect(error?.message).toBe('Unknown hook "S1"');
         });
 
         it('should ignore an optional service by reference', async () => {
             const handler = jest.fn();
-            const f1 = [ '$S1?', handler ];
+            const f1: IntegrationDef = { hook: '$S1?', handler };
 
             await hookApp({
-                // services: [s1],
                 features: [f1],
             });
 
@@ -202,13 +208,13 @@ describe('hooks/create-app', () => {
             const s1Handler = jest.fn();
             const s2Handler = jest.fn();
 
-            const s1 = ({ registerHook, registerAction, createHook }) => {
+            const s1 = ({ registerHook, registerAction, createHook }: RegisterContext) => {
                 registerHook('s1', 's1');
                 registerAction('$INIT_SERVICE', () => createHook.sync('s1'));
                 registerAction('$s2', s2Handler);
             };
 
-            const s2 = ({ registerHook, registerAction, createHook }) => {
+            const s2 = ({ registerHook, registerAction, createHook }: RegisterContext) => {
                 registerHook('s2', 's2');
                 registerAction('$INIT_SERVICE', () => createHook.sync('s2'));
                 registerAction('$s1', s1Handler);

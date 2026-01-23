@@ -1,6 +1,7 @@
-const { resetState } = require('../src/state');
-const { createHook } = require('../src/create-hook');
-const { registerAction } = require('../src/register-action');
+import { resetState } from '../src/state';
+import { createHook } from '../src/create-hook';
+import { registerAction } from '../src/register-action';
+import type { ActionResult } from '../src/types';
 
 describe('hooks/sync', () => {
     beforeEach(resetState);
@@ -11,7 +12,7 @@ describe('hooks/sync', () => {
             hook: 'foo',
             handler,
         });
-        createHook('foo');
+        void createHook('foo');
         expect(handler.mock.calls.length).toBe(1);
     });
 
@@ -27,12 +28,12 @@ describe('hooks/sync', () => {
         registerAction(ac1);
         registerAction(ac2);
 
-        const results = createHook('foo');
+        const results = createHook('foo') as ActionResult[];
 
-        expect(results[0][0]).toBe(22);
-        expect(results[0][1].name).toBe('ac1');
-        expect(results[1][0]).toBe(23);
-        expect(results[1][1].name).toBe('ac2');
+        expect(results[0]![0]).toBe(22);
+        expect(results[0]![1].name).toBe('ac1');
+        expect(results[1]![0]).toBe(23);
+        expect(results[1]![1].name).toBe('ac2');
     });
 
     it('should run sync hooks with helper function', () => {

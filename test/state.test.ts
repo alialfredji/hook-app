@@ -1,4 +1,5 @@
-const { resetState, appendAction, getHook } = require('../src/state');
+import { resetState, appendAction, getHook } from '../src/state';
+import type { ActionDef } from '../src/types';
 
 describe('state/appendAction', () => {
     beforeEach(resetState);
@@ -7,7 +8,7 @@ describe('state/appendAction', () => {
         const action = {
             action: 'xxx',
             handler: () => {},
-        };
+        } as unknown as ActionDef;
         appendAction('foo', action);
         expect(getHook('foo')[0]).toBe(action);
     });
@@ -17,12 +18,12 @@ describe('state/appendAction', () => {
             action: 'x1',
             handler: () => {},
             priority: 1,
-        };
+        } as unknown as ActionDef;
         const action2 = {
             action: 'x2',
             handler: () => {},
             priority: 2,
-        };
+        } as unknown as ActionDef;
         appendAction('foo', action1);
         appendAction('foo', action2);
         expect(getHook('foo')[0]).toBe(action2);

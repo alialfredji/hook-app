@@ -1,0 +1,11 @@
+# Run secret detection on staged files
+echo "🔐 Checking for secrets..."
+npx secretlint "**/*" --secretlintignore .gitignore
+
+# Run lint-staged (linting on staged files)
+echo "🔍 Running linters..."
+npx lint-staged
+
+# Run tests
+echo "🧪 Running tests..."
+npm test

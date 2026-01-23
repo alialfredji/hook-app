@@ -1,3 +1,5 @@
+import type { HooksRegistry } from './types.js';
+
 const SKIP_REGISTER_HOOKS = [
     '__esModule',
     'SERVICE_NAME',
@@ -10,16 +12,23 @@ const SKIP_REGISTER_HOOKS = [
     'SEPARATOR',
 ];
 
-const registries = {};
+const registries: Record<string, HooksRegistry> = {};
 
-const createHooksRegistry = (initialHooks = {}, { registryName } = {}) => {
-    const knownHooks = {};
+interface CreateHooksRegistryOptions {
+    registryName?: string;
+}
+
+export const createHooksRegistry = (
+    initialHooks: Record<string, string> = {},
+    { registryName }: CreateHooksRegistryOptions = {},
+): HooksRegistry => {
+    const knownHooks: Record<string, string> = {};
 
     // '$FOO'  - required reference (trigger error if not exists)
     // '$FOO?' - optional reference (returns `null` if not exists)
-    const getHook = (name) => {
-        const isOptional = name.slice(-1) === '?';
-        const hookName = isOptional ? name.substr(0, name.length - 1) : name;
+    const getHook = (name: string): string | null => {
+        const isOptional = name.endsWith('?');
+        const hookName = isOptional ? name.substring(0, name.length - 1) : name;
 
         if (knownHooks[hookName]) {
             return knownHooks[hookName];
@@ -32,12 +41,12 @@ const createHooksRegistry = (initialHooks = {}, { registryName } = {}) => {
         throw new Error(`Unknown hook "${name}"`);
     };
 
-    const registerHook = (name, value) => {
-    // handle a disctionary input
+    const registerHook = (name: string | Record<string, string>, value?: string): void => {
+        // handle a dictionary input
         if (typeof name === 'object') {
             Object.keys(name)
                 .filter((key) => !SKIP_REGISTER_HOOKS.includes(key))
-                .forEach((key) => registerHook(key, name[key]));
+                .forEach((key) => { registerHook(key, name[key]); });
             return;
         }
 
@@ -45,19 +54,22 @@ const createHooksRegistry = (initialHooks = {}, { registryName } = {}) => {
         if (knownHooks[name]) {
             throw new Error(`Duplicate hook "${name}"`);
         }
+        if (value === undefined) {
+            throw new Error(`Hook value cannot be undefined for "${name}"`);
+        }
         knownHooks[name] = value;
     };
 
     registerHook(initialHooks);
 
     // Save a global list of registries
-    const registry = { getHook, registerHook, knownHooks };
-    registries[registryName || `default${registries.length || ''}`] = registry;
+    const registry: HooksRegistry = { getHook, registerHook, knownHooks };
+    registries[registryName || `default${Object.keys(registries).length || ''}`] = registry;
 
     return registry;
 };
 
-const getHook = (hookName, registryName = 'default') => {
+export const getHook = (hookName: string, registryName = 'default'): string | null => {
     const registry = registries[registryName];
     if (!registry) {
         throw new Error(`Registry not found "${registryName}"`);
@@ -66,12 +78,6 @@ const getHook = (hookName, registryName = 'default') => {
 };
 
 // Test support
-const resetState = () => {
+export const resetState = (): void => {
     Object.keys(registries).forEach((key) => delete registries[key]);
-};
-
-module.exports = {
-    createHooksRegistry,
-    getHook,
-    resetState,
 };

@@ -1,6 +1,6 @@
-const { resetState } = require('../src/state');
-const { createHook } = require('../src/create-hook');
-const { registerAction } = require('../src/register-action');
+import { resetState } from '../src/state';
+import { createHook } from '../src/create-hook';
+import { registerAction } from '../src/register-action';
 
 describe('hooks/serie', () => {
     beforeEach(resetState);
@@ -9,7 +9,7 @@ describe('hooks/serie', () => {
         const handler = jest.fn();
         registerAction({
             hook: 'foo',
-            handler: async () => {
+            handler: () => {
                 handler();
             },
         });
@@ -21,7 +21,7 @@ describe('hooks/serie', () => {
         const handler = jest.fn();
         registerAction({
             hook: 'foo',
-            handler: async () => {
+            handler: () => {
                 handler();
             },
         });
