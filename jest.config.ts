@@ -17,6 +17,23 @@ const config: Config = {
     collectCoverageFrom: [
         'src/**/*.ts',
         '!src/**/*.d.ts',
+        '!src/index.ts', // Re-exports only, no logic
+        '!src/types.ts', // Type definitions only
+        '!src/constants.ts', // Constants only, no logic
+    ],
+    coverageThreshold: {
+        global: {
+            branches: 90,
+            functions: 95,
+            lines: 95,
+            statements: 95,
+        },
+    },
+    coverageReporters: [
+        'text',
+        'text-summary',
+        'lcov',
+        'html',
     ],
 };
 

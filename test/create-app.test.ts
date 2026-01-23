@@ -226,4 +226,455 @@ describe('hooks/create-app', () => {
             expect(s2Handler.mock.calls.length).toBe(1);
         });
     });
+
+    describe('error handling', () => {
+        it('should throw when integration function throws during registration', async () => {
+            const errorService = () => {
+                throw new Error('Registration error');
+            };
+
+            await expect(hookApp({
+                services: [errorService],
+            })).rejects.toThrow('Registration error');
+        });
+
+        it('should throw when settings function throws', async () => {
+            const config: AppConfig = {
+                settings: () => {
+                    throw new Error('Settings error');
+                },
+            };
+
+            await expect(hookApp(config)).rejects.toThrow('Settings error');
+        });
+
+        it('should throw when action handler throws during lifecycle', async () => {
+            const config: AppConfig = {
+                services: [
+                    {
+                        hook: constants.INIT_SERVICE,
+                        handler: () => {
+                            throw new Error('Lifecycle error');
+                        },
+                    },
+                ],
+            };
+
+            await expect(hookApp(config)).rejects.toThrow();
+        });
+
+        it('should throw when async action handler rejects during lifecycle', async () => {
+            const config: AppConfig = {
+                services: [
+                    {
+                        hook: constants.INIT_SERVICE,
+                        handler: async () => {
+                            throw new Error('Async lifecycle error');
+                        },
+                    },
+                ],
+            };
+
+            await expect(hookApp(config)).rejects.toThrow();
+        });
+    });
+
+    describe('empty arrays', () => {
+        it('should run with empty services array', async () => {
+            const result = await hookApp({
+                services: [],
+                features: [
+                    {
+                        hook: constants.START_FEATURE,
+                        handler: () => 'feature-ran',
+                    },
+                ],
+            });
+
+            expect(result).toBeDefined();
+        });
+
+        it('should run with empty features array', async () => {
+            const serviceHandler = jest.fn();
+            await hookApp({
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: serviceHandler,
+                    },
+                ],
+                features: [],
+            });
+
+            expect(serviceHandler).toHaveBeenCalled();
+        });
+
+        it('should run with both empty services and features arrays', async () => {
+            const result = await hookApp({
+                services: [],
+                features: [],
+            });
+
+            expect(result).toBeDefined();
+        });
+    });
+
+    describe('lifecycle hooks execution order', () => {
+        it('should execute lifecycle hooks in correct order', async () => {
+            const executionOrder: string[] = [];
+
+            const config: AppConfig = {
+                services: [
+                    ({ registerAction }: RegisterContext) => {
+                        registerAction(constants.START, () => { executionOrder.push('START'); });
+                        registerAction(constants.SETTINGS, () => { executionOrder.push('SETTINGS'); });
+                        registerAction(constants.INIT_SERVICES, () => { executionOrder.push('INIT_SERVICES'); });
+                        registerAction(constants.INIT_SERVICE, () => { executionOrder.push('INIT_SERVICE'); });
+                        registerAction(constants.START_SERVICES, () => { executionOrder.push('START_SERVICES'); });
+                        registerAction(constants.START_SERVICE, () => { executionOrder.push('START_SERVICE'); });
+                        registerAction(constants.FINISH, () => { executionOrder.push('FINISH'); });
+                    },
+                ],
+                features: [
+                    ({ registerAction }: RegisterContext) => {
+                        registerAction(constants.INIT_FEATURES, () => { executionOrder.push('INIT_FEATURES'); });
+                        registerAction(constants.INIT_FEATURE, () => { executionOrder.push('INIT_FEATURE'); });
+                        registerAction(constants.START_FEATURES, () => { executionOrder.push('START_FEATURES'); });
+                        registerAction(constants.START_FEATURE, () => { executionOrder.push('START_FEATURE'); });
+                    },
+                ],
+            };
+
+            await hookApp(config);
+
+            // Verify the order
+            expect(executionOrder.indexOf('START')).toBeLessThan(executionOrder.indexOf('SETTINGS'));
+            expect(executionOrder.indexOf('SETTINGS')).toBeLessThan(executionOrder.indexOf('INIT_SERVICES'));
+            expect(executionOrder.indexOf('INIT_SERVICES')).toBeLessThan(executionOrder.indexOf('INIT_SERVICE'));
+            expect(executionOrder.indexOf('INIT_SERVICE')).toBeLessThan(executionOrder.indexOf('INIT_FEATURES'));
+            expect(executionOrder.indexOf('INIT_FEATURES')).toBeLessThan(executionOrder.indexOf('INIT_FEATURE'));
+            expect(executionOrder.indexOf('INIT_FEATURE')).toBeLessThan(executionOrder.indexOf('START_SERVICES'));
+            expect(executionOrder.indexOf('START_SERVICES')).toBeLessThan(executionOrder.indexOf('START_SERVICE'));
+            expect(executionOrder.indexOf('START_SERVICE')).toBeLessThan(executionOrder.indexOf('START_FEATURES'));
+            expect(executionOrder.indexOf('START_FEATURES')).toBeLessThan(executionOrder.indexOf('START_FEATURE'));
+            expect(executionOrder.indexOf('START_FEATURE')).toBeLessThan(executionOrder.indexOf('FINISH'));
+        });
+    });
+
+    describe('custom hooks via registerHook', () => {
+        it('should use custom hooks registered via registerHook', async () => {
+            const customHandler = jest.fn();
+
+            // Service registers a custom hook and triggers it during START_SERVICE
+            const customService = ({ registerHook, registerAction, createHook }: RegisterContext) => {
+                registerHook('MY_CUSTOM_HOOK', 'custom:my-hook');
+                registerAction('$START_SERVICE', () => {
+                    createHook.sync('custom:my-hook');
+                });
+            };
+
+            // Feature registers an action to the custom hook
+            const customFeature: IntegrationDef = {
+                hook: '$MY_CUSTOM_HOOK',
+                handler: customHandler,
+            };
+
+            await hookApp({
+                services: [customService],
+                features: [customFeature],
+            });
+
+            expect(customHandler).toHaveBeenCalled();
+        });
+
+        it('should use both built-in and custom hooks', async () => {
+            const builtInHandler = jest.fn();
+            const customHandler = jest.fn();
+
+            // Service registers a custom hook and triggers it
+            const customService = ({ registerHook, registerAction, createHook }: RegisterContext) => {
+                registerHook('CUSTOM', 'custom:hook');
+                registerAction('$START_SERVICE', () => {
+                    createHook.sync('custom:hook');
+                });
+            };
+
+            await hookApp({
+                services: [
+                    customService,
+                    { hook: constants.START_SERVICE, handler: builtInHandler },
+                ],
+                features: [
+                    { hook: '$CUSTOM', handler: customHandler },
+                ],
+            });
+
+            expect(builtInHandler).toHaveBeenCalled();
+            expect(customHandler).toHaveBeenCalled();
+        });
+    });
+
+    describe('trace option', () => {
+        it('should pass trace context through lifecycle', async () => {
+            let traceValue: string | undefined;
+
+            const config: AppConfig = {
+                trace: 'my-trace-context',
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: () => {
+                            // The trace is passed via options, not directly accessible on context
+                            // but we can verify the app runs correctly with trace option
+                            traceValue = 'traced';
+                        },
+                    },
+                ],
+            };
+
+            await hookApp(config);
+
+            expect(traceValue).toBe('traced');
+        });
+    });
+
+    describe('app result', () => {
+        it('should return settings in result', async () => {
+            const config: AppConfig = {
+                settings: {
+                    appName: 'test-app',
+                    version: '1.0.0',
+                },
+            };
+
+            const result = await hookApp(config);
+
+            expect(result.settings.appName).toBe('test-app');
+            expect(result.settings.version).toBe('1.0.0');
+        });
+
+        it('should return context in result', async () => {
+            const config: AppConfig = {
+                context: {
+                    customMethod: () => 'custom',
+                },
+            };
+
+            const result = await hookApp(config);
+
+            expect(result.context).toBeDefined();
+            expect(typeof result.context.registerAction).toBe('function');
+            expect(typeof result.context.createHook).toBe('function');
+        });
+
+        it('should return modified settings after lifecycle', async () => {
+            const config: AppConfig = {
+                settings: {
+                    count: 1,
+                },
+                services: [
+                    {
+                        hook: constants.SETTINGS,
+                        handler: ({ setConfig, getConfig }: RegisterContext) => {
+                            setConfig('count', getConfig<number>('count') + 10);
+                        },
+                    },
+                ],
+            };
+
+            const result = await hookApp(config);
+
+            expect(result.settings.count).toBe(11);
+        });
+    });
+
+    describe('array-only configuration', () => {
+        it('should accept array of features as only argument', async () => {
+            const handler = jest.fn();
+
+            await hookApp([
+                { hook: constants.START_FEATURE, handler },
+            ]);
+
+            expect(handler).toHaveBeenCalled();
+        });
+    });
+
+    describe('getConfig edge cases', () => {
+        it('should throw when accessing non-existent config path without default', async () => {
+            const config: AppConfig = {
+                settings: { foo: 'bar' },
+                features: [
+                    {
+                        hook: constants.START_FEATURE,
+                        handler: ({ getConfig }: RegisterContext) => {
+                            expect(() => getConfig('nonexistent.path')).toThrow('path "nonexistent.path" does not exist!');
+                        },
+                    },
+                ],
+            };
+
+            await hookApp(config);
+        });
+
+        it('should return default value for non-existent config path', async () => {
+            const config: AppConfig = {
+                settings: { foo: 'bar' },
+                features: [
+                    {
+                        hook: constants.START_FEATURE,
+                        handler: ({ getConfig }: RegisterContext) => {
+                            expect(getConfig('nonexistent', 'default-value')).toBe('default-value');
+                        },
+                    },
+                ],
+            };
+
+            await hookApp(config);
+        });
+    });
+
+    describe('integration registration formats', () => {
+        it('should handle integration returning array tuple [hook, handler, string]', async () => {
+            const handler = jest.fn();
+            const feature = () => ['feature-hook', handler, 'myFeature'];
+
+            await hookApp({
+                features: [feature],
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: ({ createHook }: RegisterContext) => {
+                            createHook.sync('feature-hook');
+                        },
+                    },
+                ],
+            });
+
+            expect(handler).toHaveBeenCalled();
+        });
+
+        it('should handle integration returning array tuple [hook, object-handler, options]', async () => {
+            const feature = () => ['feature-hook', { data: 'static' }, { name: 'staticFeature' }];
+
+            const app = await hookApp({
+                features: [feature as IntegrationDef],
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: async ({ createHook }: RegisterContext) => {
+                            const results = createHook.sync('feature-hook') as ActionResult[];
+                            expect(results[0]![0]).toEqual({ data: 'static' });
+                        },
+                    },
+                ],
+            });
+
+            expect(app).toBeDefined();
+        });
+
+        it('should handle integration as object with hook and handler (single action)', async () => {
+            const handler = jest.fn().mockReturnValue('result');
+            const feature: IntegrationDef = {
+                hook: 'direct-hook',
+                handler,
+                name: 'directFeature',
+            };
+
+            await hookApp({
+                features: [feature],
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: ({ createHook }: RegisterContext) => {
+                            createHook.sync('direct-hook');
+                        },
+                    },
+                ],
+            });
+
+            expect(handler).toHaveBeenCalled();
+        });
+
+        it('should handle named integration function', async () => {
+            const handler = jest.fn();
+
+            function myNamedService({ registerAction }: RegisterContext) {
+                registerAction('named-hook', handler);
+            }
+
+            await hookApp({
+                services: [myNamedService],
+                features: [
+                    {
+                        hook: constants.START_FEATURE,
+                        handler: ({ createHook }: RegisterContext) => {
+                            createHook.sync('named-hook');
+                        },
+                    },
+                ],
+            });
+
+            expect(handler).toHaveBeenCalled();
+        });
+    });
+
+    describe('scoped createHook.waterfall', () => {
+        it('should execute waterfall mode via scoped createHook', async () => {
+            const config: AppConfig = {
+                features: [
+                    {
+                        hook: 'waterfall-test',
+                        handler: (val: number) => val + 1,
+                    },
+                    {
+                        hook: 'waterfall-test',
+                        handler: (val: number) => val + 10,
+                    },
+                ],
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: ({ createHook }: RegisterContext) => {
+                            const result = createHook.waterfall('waterfall-test', 5);
+                            expect(result.value).toBe(16);
+                        },
+                    },
+                ],
+            };
+
+            await hookApp(config);
+        });
+    });
+
+    describe('trace option outputs', () => {
+        let consoleSpy: jest.SpyInstance;
+
+        beforeEach(() => {
+            consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+        });
+
+        afterEach(() => {
+            consoleSpy.mockRestore();
+        });
+
+        it('should output full trace when trace option is "full"', async () => {
+            const config: AppConfig = {
+                trace: 'full',
+                services: [
+                    {
+                        hook: constants.START_SERVICE,
+                        handler: () => 'traced',
+                    },
+                ],
+            };
+
+            await hookApp(config);
+
+            expect(consoleSpy).toHaveBeenCalled();
+            // Full trace outputs JSON
+            const calls = consoleSpy.mock.calls.flat();
+            expect(calls.some((c) => typeof c === 'string' && c.includes('Boot Trace'))).toBe(true);
+        });
+    });
 });
