@@ -46,6 +46,8 @@ export default defineConfig(
 
             // Prefer interface but don't enforce (type aliases are fine)
             '@typescript-eslint/consistent-type-definitions': 'off',
+
+            '@typescript-eslint/no-floating-promises': 'off',
         },
     },
 
