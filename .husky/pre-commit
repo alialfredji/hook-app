@@ -1,0 +1,11 @@
+# Run lint-staged (linting and secret detection on staged files)
+echo "🔍 Running linters and secret detection..."
+npx lint-staged
+
+# Run type checking
+echo "🔎 Type checking..."
+npm run typecheck
+
+# Run tests
+echo "🧪 Running tests..."
+npm test

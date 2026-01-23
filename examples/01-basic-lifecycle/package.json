@@ -1,0 +1,15 @@
+{
+  "name": "01-basic-lifecycle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx tsx src/index.ts"
+  },
+  "dependencies": {
+    "@alialfredji/hook-app": "file:../.."
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0"
+  }
+}
