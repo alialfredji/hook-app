@@ -6,7 +6,6 @@ on:
       - created
 
 permissions:
-  id-token: write
   contents: read
   packages: write
 
