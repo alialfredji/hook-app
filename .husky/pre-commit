@@ -6,6 +6,10 @@ npx secretlint "**/*" --secretlintignore .gitignore
 echo "🔍 Running linters..."
 npx lint-staged
 
+# Run type checking
+echo "🔎 Type checking..."
+npm run typecheck
+
 # Run tests
 echo "🧪 Running tests..."
 npm test

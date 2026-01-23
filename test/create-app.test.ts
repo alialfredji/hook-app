@@ -80,7 +80,7 @@ describe('hooks/create-app', () => {
                     { registerAction({
                         hook: constants.INIT_SERVICE,
                         handler: ({ getConfig, setConfig }: RegisterContext) =>
-                            setConfig('foo', (getConfig('foo.faa')) * 2),
+                            setConfig('foo', getConfig<number>('foo.faa') * 2),
                     }); },
             ],
             features: [
@@ -103,7 +103,7 @@ describe('hooks/create-app', () => {
                 increment: 1,
             },
             context: {
-                foo: (args: { value: number }, ctx: RegisterContext) => args.value + (ctx.getConfig('increment')),
+                foo: (args: { value: number }, ctx: RegisterContext) => args.value + ctx.getConfig<number>('increment'),
             },
             services: [
                 {
@@ -139,7 +139,7 @@ describe('hooks/create-app', () => {
 
         it('should handle settings with getters/setters', async () => {
             registerAction(constants.SETTINGS, ({ getConfig, setConfig }: RegisterContext) => {
-                setConfig('foo', (getConfig('foo')) + 1);
+                setConfig('foo', getConfig<number>('foo') + 1);
             });
             const app = await hookApp({ settings: { foo: 1 } });
             expect(app.settings.foo).toBe(2);
@@ -147,7 +147,7 @@ describe('hooks/create-app', () => {
 
         it('should handle settings with nested paths', async () => {
             registerAction(constants.SETTINGS, ({ getConfig, setConfig }: RegisterContext) => {
-                setConfig('new.faa.foo', (getConfig('foo')) + 1);
+                setConfig('new.faa.foo', getConfig<number>('foo') + 1);
             });
             const app = await hookApp({ settings: { foo: 1 } });
             expect((app.settings.new as { faa: { foo: number } }).faa.foo).toBe(2);
