@@ -60,6 +60,9 @@
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs}": [
       "eslint --fix"
+    ],
+    "*": [
+      "secretlint --secretlintignore .gitignore"
     ]
   },
   "devDependencies": {

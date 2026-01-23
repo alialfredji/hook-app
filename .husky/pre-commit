@@ -1,9 +1,5 @@
-# Run secret detection on staged files
-echo "🔐 Checking for secrets..."
-npx secretlint "**/*" --secretlintignore .gitignore
-
-# Run lint-staged (linting on staged files)
-echo "🔍 Running linters..."
+# Run lint-staged (linting and secret detection on staged files)
+echo "🔍 Running linters and secret detection..."
 npx lint-staged
 
 # Run type checking
