@@ -137,6 +137,7 @@ export interface RegisterContext {
     getHook: (name: string) => string | null;
     registerHook: (name: string | Record<string, string>, value?: string) => void;
     createHook: CreateHookFn;
+    knownHooks: Record<string, string>;
 }
 
 // Service/Feature definition - can be a function, object with register, or tuple
