@@ -120,7 +120,7 @@ export interface HookState {
 export interface HooksRegistry {
     getHook: (name: string) => string | null;
     registerHook: (name: string | Record<string, string>, value?: string) => void;
-    knownHooks: Record<string, string>;
+    knownHooks: Record<string, string> & Record<string, string | undefined>;
 }
 
 // Service/Feature register function context
@@ -137,7 +137,7 @@ export interface RegisterContext {
     getHook: (name: string) => string | null;
     registerHook: (name: string | Record<string, string>, value?: string) => void;
     createHook: CreateHookFn;
-    knownHooks: Record<string, string>;
+    knownHooks: Record<string, string> & Record<string, string | undefined>;
 }
 
 // Service/Feature definition - can be a function, object with register, or tuple
