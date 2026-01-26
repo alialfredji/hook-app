@@ -8,8 +8,8 @@
  * - Priority-based action ordering
  */
 
-import hookApp from '@alialfredji/hook-app';
-import type { RegisterContext } from '@alialfredji/hook-app';
+import hookApp from 'hook-app';
+import type { RegisterContext } from 'hook-app';
 
 // =============================================================================
 // SERVICE: Logger

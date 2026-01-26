@@ -14,8 +14,8 @@
  * can only hook into INIT_FEATURE and later hooks.
  */
 
-import hookApp from '@alialfredji/hook-app';
-import type { RegisterContext } from '@alialfredji/hook-app';
+import hookApp from 'hook-app';
+import type { RegisterContext } from 'hook-app';
 
 // A simple feature that logs each lifecycle phase it participates in
 const lifecycleLogger = ({ registerAction }: RegisterContext) => {

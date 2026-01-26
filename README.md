@@ -1,6 +1,6 @@
 # hook-app
 
-[![npm version](https://img.shields.io/npm/v/@alialfredji/hook-app.svg)](https://www.npmjs.com/package/@alialfredji/hook-app)
+[![npm version](https://img.shields.io/npm/v/hook-app.svg)](https://www.npmjs.com/package/hook-app)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 
 A WordPress-style hooks system for Node.js applications. Build modular, traceable, and extensible apps with lifecycle hooks, services, and features.
@@ -8,11 +8,11 @@ A WordPress-style hooks system for Node.js applications. Build modular, traceabl
 ## Installation
 
 ```bash
-npm install @alialfredji/hook-app
+npm install hook-app
 ```
 
 ```typescript
-import hookApp from '@alialfredji/hook-app';
+import hookApp from 'hook-app';
 ```
 
 ## Quick Start
@@ -20,7 +20,7 @@ import hookApp from '@alialfredji/hook-app';
 Create a simple app with a feature that runs during initialization:
 
 ```typescript
-import hookApp, { type RegisterContext } from '@alialfredji/hook-app';
+import hookApp, { type RegisterContext } from 'hook-app';
 
 const myFeature = ({ registerAction }: RegisterContext) => {
   registerAction({
@@ -96,7 +96,7 @@ START → SETTINGS → INIT_SERVICES → INIT_SERVICE → INIT_FEATURES → INIT
 Features communicate through custom hooks:
 
 ```typescript
-import hookApp, { type RegisterContext } from '@alialfredji/hook-app';
+import hookApp, { type RegisterContext } from 'hook-app';
 
 // Feature 1: Registers and triggers a custom hook
 const notifier = ({ registerHook, registerAction, createHook }: RegisterContext) => {
@@ -128,7 +128,7 @@ await hookApp({ features: [notifier, listener] });
 Access and modify settings using dot-notation paths:
 
 ```typescript
-import hookApp, { type RegisterContext } from '@alialfredji/hook-app';
+import hookApp, { type RegisterContext } from 'hook-app';
 
 const app = await hookApp({
   settings: {
@@ -199,7 +199,7 @@ const result = createHook.waterfall('transform', 5);
 ### Main Entry
 
 ```typescript
-import hookApp from '@alialfredji/hook-app';
+import hookApp from 'hook-app';
 
 const app = await hookApp({
   services?: ServiceDef[],

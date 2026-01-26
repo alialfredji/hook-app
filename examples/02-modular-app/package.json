@@ -7,7 +7,7 @@
     "start": "npx tsx src/index.ts"
   },
   "dependencies": {
-    "@alialfredji/hook-app": "file:../.."
+    "hook-app": "file:../.."
   },
   "devDependencies": {
     "tsx": "^4.19.0"
