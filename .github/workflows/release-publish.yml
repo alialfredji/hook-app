@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run type checking
         run: npm run typecheck
@@ -37,6 +37,10 @@ jobs:
       - name: Build package
         run: npm run build
 
+      - name: Temporarily rename package for GitHub Packages
+        run: |
+          sed -i 's/"name": "hook-app"/"name": "@alialfredji\/hook-app"/' package.json
+
       - name: Set up Node.js for GitHub Packages
         uses: actions/setup-node@v4
         with:
@@ -44,9 +48,13 @@ jobs:
           registry-url: 'https://npm.pkg.github.com'
 
       - name: Publish to GitHub Packages
-        run: npm publish
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Restore original package name
+        run: |
+          sed -i 's/"name": "@alialfredji\/hook-app"/"name": "hook-app"/' package.json
 
       - name: Set up Node.js for npm registry
         uses: actions/setup-node@v4
@@ -55,6 +63,6 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Publish to npm registry
-        run: npm publish
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

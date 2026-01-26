@@ -12,6 +12,9 @@
     "url": "https://github.com/alialfredji/hook-app/issues"
   },
   "homepage": "https://github.com/alialfredji/hook-app#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "hooks",
     "nodejs",
