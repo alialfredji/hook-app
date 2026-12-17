@@ -5,14 +5,12 @@
 
 A WordPress-style hooks system for Node.js applications. Build modular, traceable, and extensible apps with lifecycle hooks, services, and features.
 
-## Installation
+Use it when you want a Node.js app split into small services and features that plug into named hooks, with a clear boot order you can trace.
+
+## Install
 
 ```bash
 npm install hook-app
-```
-
-```typescript
-import hookApp from 'hook-app';
 ```
 
 ## Quick Start
@@ -89,190 +87,37 @@ START → SETTINGS → INIT_SERVICES → INIT_SERVICE → INIT_FEATURES → INIT
       → START_SERVICES → START_SERVICE → START_FEATURES → START_FEATURE → FINISH
 ```
 
-## Key Patterns
+## Examples
 
-### Custom Hook Communication
+Runnable examples live in [examples/](examples/):
 
-Features communicate through custom hooks:
+- [01-basic-lifecycle](examples/01-basic-lifecycle/src/index.ts): logs each boot phase in order.
+- [02-modular-app](examples/02-modular-app/src/index.ts): an app split into services and features.
+- [03-custom-hooks](examples/03-custom-hooks/src/index.ts): features talking through custom hooks.
 
-```typescript
-import hookApp, { type RegisterContext } from 'hook-app';
+The examples use the local build, so build the library first:
 
-// Feature 1: Registers and triggers a custom hook
-const notifier = ({ registerHook, registerAction, createHook }: RegisterContext) => {
-  registerHook({ NOTIFY: 'notify' });
-
-  registerAction({
-    hook: '$INIT_FEATURE',
-    handler: () => {
-      createHook.sync('notify', { message: 'Hello from notifier!' });
-    },
-  });
-};
-
-// Feature 2: Listens to the custom hook
-const listener = ({ registerAction }: RegisterContext) => {
-  registerAction({
-    hook: '$NOTIFY',
-    handler: (args) => {
-      console.log('Received:', (args as { message: string }).message);
-    },
-  });
-};
-
-await hookApp({ features: [notifier, listener] });
+```bash
+npm install
+npm run build
+cd examples/01-basic-lifecycle
+npm install
+npm start
 ```
 
-### Settings & Configuration
+## Docs
 
-Access and modify settings using dot-notation paths:
+- [Guide](docs/guide.md): custom hooks, settings, execution modes, tracing.
+- [API reference](docs/api.md): lifecycle hooks and every function.
 
-```typescript
-import hookApp, { type RegisterContext } from 'hook-app';
+## Development
 
-const app = await hookApp({
-  settings: {
-    api: {
-      baseUrl: 'https://api.example.com',
-      timeout: 5000,
-    },
-  },
-  features: [
-    ({ registerAction }: RegisterContext) => {
-      registerAction({
-        hook: '$INIT_FEATURE',
-        handler: ({ getConfig, setConfig }: RegisterContext) => {
-          const url = getConfig<string>('api.baseUrl');
-          console.log('API URL:', url);
-
-          // Modify settings
-          setConfig('api.timeout', 10000);
-        },
-      });
-    },
-  ],
-});
-
-// Access final settings
-console.log(app.settings);
+```bash
+npm install
+npm test
+npm run lint
+npm run build
 ```
-
-### Hook Execution Modes
-
-Choose how actions execute when a hook is triggered:
-
-| Mode | Method | Description |
-|------|--------|-------------|
-| `sync` | `createHook.sync(name, args?)` | Synchronous execution |
-| `serie` | `createHook.serie(name, args?)` | Async, one at a time |
-| `parallel` | `createHook.parallel(name, args?)` | Async, all at once |
-| `waterfall` | `createHook.waterfall(name, initial)` | Pass result to next handler |
-
-**Waterfall example:**
-
-```typescript
-registerAction('transform', (value: number) => value + 1);
-registerAction('transform', (value: number) => value * 2);
-
-const result = createHook.waterfall('transform', 5);
-// result.value === 12  (5 + 1 = 6, then 6 * 2 = 12)
-```
-
-## Lifecycle Hooks Reference
-
-| Hook | Execution | Description |
-|------|-----------|-------------|
-| `$START` | serie | App starting |
-| `$SETTINGS` | serie | Configure settings |
-| `$INIT_SERVICES` | parallel | Initialize all services |
-| `$INIT_SERVICE` | serie | Initialize each service |
-| `$INIT_FEATURES` | parallel | Initialize all features |
-| `$INIT_FEATURE` | serie | Initialize each feature |
-| `$START_SERVICES` | parallel | Start all services |
-| `$START_SERVICE` | serie | Start each service |
-| `$START_FEATURES` | parallel | Start all features |
-| `$START_FEATURE` | serie | Start each feature |
-| `$FINISH` | serie | App ready |
-
-## API Quick Reference
-
-### Main Entry
-
-```typescript
-import hookApp from 'hook-app';
-
-const app = await hookApp({
-  services?: ServiceDef[],
-  features?: FeatureDef[],
-  settings?: Record<string, unknown> | ((ctx: RegisterContext) => Record<string, unknown>),
-  context?: Record<string, unknown>,
-  trace?: string | null,
-});
-
-// Returns: { settings, context }
-```
-
-### Registration (inside services/features)
-
-```typescript
-// Register an action on a hook
-registerAction({
-  hook: '$INIT_FEATURE',
-  handler: (args, ctx) => { /* ... */ },
-  name?: string,
-  priority?: number,
-});
-
-// Shorthand forms
-registerAction('hook-name', handler);
-registerAction('hook-name', handler, { priority: 10 });
-
-// Register a custom hook
-registerHook({ MY_HOOK: 'my-hook' });
-```
-
-### Hook Execution
-
-```typescript
-// Synchronous
-const results = createHook.sync('hook-name', args?);
-
-// Async sequential
-const results = await createHook.serie('hook-name', args?);
-
-// Async parallel
-const results = await createHook.parallel('hook-name', args?);
-
-// Waterfall (pass value through handlers)
-const { value, results } = createHook.waterfall('hook-name', initialValue);
-```
-
-### Config & Context Access
-
-```typescript
-// Get/set configuration
-const value = getConfig<T>('path.to.value', defaultValue?);
-setConfig('path.to.value', newValue);
-
-// Get/set custom context
-const value = getContext<T>('path.to.value', defaultValue?);
-setContext('path.to.value', newValue);
-```
-
-## Tracing
-
-Enable boot tracing to debug your app's lifecycle:
-
-```typescript
-await hookApp({
-  trace: 'compact',  // 'full' | 'normal' | 'compact' | null
-  features: [/* ... */],
-});
-```
-
-## License
-
-ISC
 
 ## Links
 
